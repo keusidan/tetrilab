@@ -1,0 +1,70 @@
+{
+  "language": "English",
+  "key_bindings": {
+    "move_left": {
+      "code": "A"
+    },
+    "move_right": {
+      "code": "D"
+    },
+    "soft_drop": {
+      "code": "S"
+    },
+    "hard_drop": {
+      "code": "W"
+    },
+    "rotate_cw": {
+      "code": "Num2"
+    },
+    "rotate_ccw": {
+      "code": "Num1"
+    },
+    "rotate_180": {
+      "code": "Num3"
+    },
+    "hold": {
+      "code": "Space"
+    }
+  },
+  "rotation_system": "Srs",
+  "solver_scope": "CurrentNext",
+  "simultaneous_input_priority": "Last",
+  "input_buffer_ms": 0,
+  "das_frames": 6.5,
+  "arr_frames": 0.0,
+  "dcd_frames": 0.0,
+  "sdf_multiplier": 41.0,
+  "sdf_infinite": true,
+  "lock_delay_ms": 500,
+  "das_cancel": true,
+  "infinite_hold": true,
+  "auto_shuffle_on_paste": false,
+  "clear_highlights_with_lines": true,
+  "mirror_queue_hold": true,
+  "ghost_piece": true,
+  "comp_enabled": true,
+  "cheese_auto_enabled": true,
+  "cheese_hole_change_percent": 100.0,
+  "cheese_rise_rows": 6,
+  "cheese_rise_trigger": "ComboBreak",
+  "cheese_hole_mode": "Random",
+  "cheese_fixed_hole": 0,
+  "cheese_hole_columns": [
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false
+  ],
+  "center_scale": 1.0,
+  "left_panel_open": true,
+  "right_panel_open": true,
+  "volume": 0.6,
+  "skin_id": "default",
+  "sfx_id": "default"
+}

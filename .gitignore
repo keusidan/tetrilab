@@ -1,0 +1,4 @@
+/target
+/.gradle
+/output
+/vendor/tetris-fumen/node_modules/
