@@ -74,9 +74,9 @@ Board Clear Practice は four-tris の PC mode の考え方を参考にしてい
 
 ## Solver
 
-Board Clear / All Clear の判定は knewjade/solution-finder を直接呼び出します。TetriLab は `target/sfinder/` に一時的な `field.txt` と `patterns.txt` を書き出し、バックグラウンドで `sfinder.jar` を実行するため、探索中も UI が固まりにくい構成です。
+Board Clear / All Clear の判定は外部の PC ソルバーで行います。[tetris-finger](https://github.com/keusidan/tetris-finger)（solution-finder の `path` を Rust で書き直したもの。引数・CSV 出力は同じ）があればそれを使い、なければ knewjade/solution-finder を java で実行します。TetriLab は `target/sfinder/` に一時的な `field.txt` と `patterns.txt` を書き出し、バックグラウンドでソルバーを実行するため、探索中も UI が固まりにくい構成です。
 
-jar は `vendor/solution-finder/release/sfinder.jar` または `vendor/solution-finder/build/libs/solution-finder-1.43.jar` に配置してください。別の場所に置く場合は `TETRILAB_SFINDER_JAR` で明示できます。
+tetris-finger は `../tetris-finger/target/release/tetris-finger` と `vendor/tetris-finger/target/release/tetris-finger` を探します（`TETRILAB_FINGER_BIN` で明示も可）。solution-finder の jar は `vendor/solution-finder/release/sfinder.jar` または `vendor/solution-finder/build/libs/solution-finder-1.43.jar` に配置してください（`TETRILAB_SFINDER_JAR` で明示も可）。`TETRILAB_SOLVER=java` で solution-finder を強制できます。
 
 起動セッション内の探索履歴は、`knewjade/tetris-fumen` が直接生成する1ページの v115 文字列を盤面キーとして管理します。ミノ列は盤面クリアに必要な個数と hold 交換用の1個だけに制限し、それより後ろの無関係なキューは履歴キーへ保存しません。
 

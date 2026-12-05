@@ -13,7 +13,7 @@ pub(super) fn run_solution_finder(
     request: SFinderRequest,
     mode: SolverMode,
 ) -> Result<SFinderOutput, String> {
-    let jar = solution_finder_jar().ok_or_else(solution_finder_missing_message)?;
+    let solver = find_solver().ok_or_else(solver_missing_message)?;
     let work_dir = request_dir()?;
     fs::create_dir_all(&work_dir)
         .map_err(|err| format!("Failed to create solver work directory: {err}"))?;
@@ -26,9 +26,8 @@ pub(super) fn run_solution_finder(
     fs::write(&patterns_path, &request.patterns_text)
         .map_err(|err| format!("Failed to write solution-finder patterns file: {err}"))?;
 
-    let output = Command::new("java")
-        .arg("-jar")
-        .arg(&jar)
+    let output = solver
+        .command()
         .arg("path")
         .arg("--field-path")
         .arg(&field_path)
@@ -51,7 +50,7 @@ pub(super) fn run_solution_finder(
         .arg("--output-base")
         .arg(&output_base)
         .output()
-        .map_err(|err| format!("Failed to run solution-finder via java: {err}"))?;
+        .map_err(|err| format!("Failed to run {}: {err}", solver.describe()))?;
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -62,7 +61,7 @@ pub(super) fn run_solution_finder(
         &request.field_text,
     )?;
     let combined = format_solver_output(
-        &jar,
+        &solver,
         &field_path,
         &patterns_path,
         &request.history_fumen,
@@ -74,7 +73,8 @@ pub(super) fn run_solution_finder(
 
     if !output.status.success() {
         return Err(format!(
-            "solution-finder exited with status {}.\n\n{combined}",
+            "{} exited with status {}.\n\n{combined}",
+            solver.name(),
             output.status
         ));
     }
@@ -98,7 +98,7 @@ pub(super) fn run_solution_finder(
         text: if found {
             combined
         } else {
-            format!("No All Clear found by solution-finder.\n\n{combined}")
+            format!("No All Clear found by {}.\n\n{combined}", solver.name())
         },
         found,
         solution,
@@ -115,6 +115,71 @@ pub(super) fn run_solution_finder(
 
 fn null_log_path() -> &'static str {
     if cfg!(windows) { "NUL" } else { "/dev/null" }
+}
+
+/// The external PC solver: tetris-finger (Rust rewrite of solution-finder's `path`,
+/// same CLI and CSV output) when available, otherwise solution-finder via java.
+enum Solver {
+    Finger(PathBuf),
+    Java(PathBuf),
+}
+
+impl Solver {
+    fn command(&self) -> Command {
+        match self {
+            Solver::Finger(bin) => Command::new(bin),
+            Solver::Java(jar) => {
+                let mut command = Command::new("java");
+                command.arg("-jar").arg(jar);
+                command
+            }
+        }
+    }
+
+    fn name(&self) -> &'static str {
+        match self {
+            Solver::Finger(_) => "tetris-finger",
+            Solver::Java(_) => "solution-finder",
+        }
+    }
+
+    fn describe(&self) -> String {
+        match self {
+            Solver::Finger(bin) => format!("tetris-finger ({})", bin.display()),
+            Solver::Java(jar) => format!("solution-finder via java ({})", jar.display()),
+        }
+    }
+}
+
+/// `TETRILAB_SOLVER=java` forces solution-finder; `TETRILAB_SOLVER=finger` forces tetris-finger.
+fn find_solver() -> Option<Solver> {
+    let preference = env::var("TETRILAB_SOLVER").unwrap_or_default().to_ascii_lowercase();
+    let finger = || tetris_finger_bin().map(Solver::Finger);
+    let java = || solution_finder_jar().map(Solver::Java);
+    match preference.as_str() {
+        "java" | "sfinder" | "solution-finder" => java(),
+        "finger" | "tetris-finger" => finger(),
+        _ => finger().or_else(java),
+    }
+}
+
+fn tetris_finger_bin() -> Option<PathBuf> {
+    if let Ok(path) = env::var("TETRILAB_FINGER_BIN") {
+        let path = PathBuf::from(path);
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+    let exe = if cfg!(windows) { "tetris-finger.exe" } else { "tetris-finger" };
+    [
+        "vendor/tetris-finger/target/release",
+        "../tetris-finger/target/release",
+        "vendor/tetris-finger",
+        ".",
+    ]
+    .into_iter()
+    .map(|dir| Path::new(dir).join(exe))
+    .find(|path| path.is_file())
 }
 
 fn solution_finder_jar() -> Option<PathBuf> {
@@ -136,15 +201,19 @@ fn solution_finder_jar() -> Option<PathBuf> {
     .find(|path| path.is_file())
 }
 
-fn solution_finder_missing_message() -> String {
+fn solver_missing_message() -> String {
     [
-        "sfinder.jar was not found.",
+        "No solver was found (tetris-finger or sfinder.jar).",
         "",
-        "Build or place the jar at:",
+        "tetris-finger (recommended): build it with `cargo build --release` and place it at",
+        "  ../tetris-finger/target/release/tetris-finger",
+        "  vendor/tetris-finger/target/release/tetris-finger",
+        "or set TETRILAB_FINGER_BIN to an explicit binary path.",
+        "",
+        "solution-finder (fallback, needs java): place the jar at",
         "  vendor/solution-finder/release/sfinder.jar",
         "  vendor/solution-finder/build/libs/solution-finder-1.43.jar",
-        "",
-        "You can also set TETRILAB_SFINDER_JAR to an explicit jar path.",
+        "or set TETRILAB_SFINDER_JAR to an explicit jar path.",
     ]
     .join("\n")
 }
@@ -160,7 +229,7 @@ fn request_dir() -> Result<PathBuf, String> {
 }
 
 fn format_solver_output(
-    jar: &Path,
+    solver: &Solver,
     field_path: &Path,
     patterns_path: &Path,
     history_fumen: &str,
@@ -170,8 +239,8 @@ fn format_solver_output(
     path_result: Option<&PathResultExcerpt>,
 ) -> String {
     let mut text = format!(
-        "solution-finder command\n  jar: {}\n  field: {}\n  patterns: {}\n\nsearch history key\n  fumen: {history_fumen}\n  pieces: {}\n\n",
-        jar.display(),
+        "solver command\n  solver: {}\n  field: {}\n  patterns: {}\n\nsearch history key\n  fumen: {history_fumen}\n  pieces: {}\n\n",
+        solver.describe(),
         field_path.display(),
         patterns_path.display(),
         history_pieces.trim()
