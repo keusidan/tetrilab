@@ -74,7 +74,7 @@ Board Clear Practice は four-tris の PC mode の考え方を参考にしてい
 
 ## Solver
 
-Board Clear / All Clear の判定は外部の PC ソルバーで行います。[tetris-finger](https://github.com/keusidan/tetris-finger)（solution-finder の `path` を Rust で書き直したもの。引数・CSV 出力は同じ）があればそれを使い、なければ knewjade/solution-finder を java で実行します。TetriLab は `target/sfinder/` に一時的な `field.txt` と `patterns.txt` を書き出し、バックグラウンドでソルバーを実行するため、探索中も UI が固まりにくい構成です。
+Board Clear / All Clear の判定は外部の PC ソルバーで行います。[tetris-finger](https://github.com/keusidan/tetris-finger)（solution-finder の `path` を Rust で書き直したもの。引数は同じで、出力はテト譜。TetriLab が手順に変換して読みます）があればそれを使い、なければ knewjade/solution-finder を java で実行します。TetriLab は `target/sfinder/` に一時的な `field.txt` と `patterns.txt` を書き出し、バックグラウンドでソルバーを実行するため、探索中も UI が固まりにくい構成です。
 
 tetris-finger は `../tetris-finger/target/release/tetris-finger` と `vendor/tetris-finger/target/release/tetris-finger` を探します（`TETRILAB_FINGER_BIN` で明示も可）。solution-finder の jar は `vendor/solution-finder/release/sfinder.jar` または `vendor/solution-finder/build/libs/solution-finder-1.43.jar` に配置してください（`TETRILAB_SFINDER_JAR` で明示も可）。`TETRILAB_SOLVER=java` で solution-finder を強制できます。
 

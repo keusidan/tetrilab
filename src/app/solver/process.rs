@@ -26,8 +26,8 @@ pub(super) fn run_solution_finder(
     fs::write(&patterns_path, &request.patterns_text)
         .map_err(|err| format!("Failed to write solution-finder patterns file: {err}"))?;
 
-    let output = solver
-        .command()
+    let mut command = solver.command();
+    command
         .arg("path")
         .arg("--field-path")
         .arg(&field_path)
@@ -41,16 +41,22 @@ pub(super) fn run_solution_finder(
         .arg("-1")
         .arg("--log-path")
         .arg(null_log_path())
-        .arg("--format")
-        .arg("csv")
         .arg("--key")
         .arg("none")
         .arg("--max-layer")
         .arg("1")
         .arg("--output-base")
-        .arg(&output_base)
+        .arg(&output_base);
+    if let Solver::Java(_) = &solver {
+        // tetris-finger writes fumens only; solution-finder is asked for CSV.
+        command.arg("--format").arg("csv");
+    }
+    let output = command
         .output()
         .map_err(|err| format!("Failed to run {}: {err}", solver.describe()))?;
+    if let Solver::Finger(bin) = &solver {
+        fumen_result_to_operations(bin, &output_base)?;
+    }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -113,12 +119,42 @@ pub(super) fn run_solution_finder(
     })
 }
 
+/// tetris-finger writes one fumen per solution (`result_unique.txt`); convert them to
+/// the `P,R,x,y;...` operation lines the rest of tetrilab reads (`result_unique.csv`).
+fn fumen_result_to_operations(bin: &Path, output_base: &Path) -> Result<(), String> {
+    let name = output_base.file_name().and_then(|name| name.to_str()).unwrap_or("result");
+    let fumens = output_base.with_file_name(format!("{name}_unique.txt"));
+    let operations = output_base.with_file_name(format!("{name}_unique.csv"));
+    if !fumens.is_file() {
+        return Ok(());
+    }
+    let output = Command::new(bin)
+        .arg("util")
+        .arg("fumen")
+        .arg("--mode")
+        .arg("ops")
+        .arg("--field-path")
+        .arg(&fumens)
+        .arg("--log-path")
+        .arg(null_log_path())
+        .output()
+        .map_err(|err| format!("Failed to read tetris-finger fumens: {err}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "tetris-finger could not read its fumens: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    fs::write(&operations, &output.stdout)
+        .map_err(|err| format!("Failed to write solver operations: {err}"))
+}
+
 fn null_log_path() -> &'static str {
     if cfg!(windows) { "NUL" } else { "/dev/null" }
 }
 
 /// The external PC solver: tetris-finger (Rust rewrite of solution-finder's `path`,
-/// same CLI and CSV output) when available, otherwise solution-finder via java.
+/// same CLI, fumen output) when available, otherwise solution-finder via java.
 enum Solver {
     Finger(PathBuf),
     Java(PathBuf),

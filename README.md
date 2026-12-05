@@ -75,7 +75,7 @@ Board Clear Practice follows the four-tris-style PC mode idea: selecting 1-7 cha
 
 ## Solver
 
-Board-clear and all-clear checks run an external PC solver: [tetris-finger](https://github.com/keusidan/tetris-finger) (a Rust rewrite of solution-finder's `path` command with the same CLI and CSV output) when it is available, otherwise knewjade/solution-finder via java. TetriLab writes temporary `field.txt` and `patterns.txt` files under `target/sfinder/`, then runs the solver in the background so the UI remains responsive.
+Board-clear and all-clear checks run an external PC solver: [tetris-finger](https://github.com/keusidan/tetris-finger) (a Rust rewrite of solution-finder's `path` command with the same CLI; it writes fumens, which TetriLab converts to operations) when it is available, otherwise knewjade/solution-finder via java. TetriLab writes temporary `field.txt` and `patterns.txt` files under `target/sfinder/`, then runs the solver in the background so the UI remains responsive.
 
 tetris-finger is looked up at `../tetris-finger/target/release/tetris-finger` and `vendor/tetris-finger/target/release/tetris-finger` (or set `TETRILAB_FINGER_BIN`). For solution-finder, place or build the jar at `vendor/solution-finder/release/sfinder.jar` or `vendor/solution-finder/build/libs/solution-finder-1.43.jar` (or set `TETRILAB_SFINDER_JAR`). Set `TETRILAB_SOLVER=java` to force solution-finder.
 
